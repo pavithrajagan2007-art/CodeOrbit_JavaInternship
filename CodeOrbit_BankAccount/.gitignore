@@ -1,0 +1,6 @@
+# Local banking data
+bank_data.dat
+bank_data.dat.tmp
+
+# Java compiled files
+*.class

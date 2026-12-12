@@ -3,253 +3,389 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.awt.event.*;
-import java.text.DecimalFormat;
+import java.io.*;
+import java.nio.file.*;
+import java.security.*;
+import java.security.spec.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
+import java.util.*;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 
 public class BankAccountSimulation extends JFrame {
 
-    // Application colors
-    private final Color BACKGROUND = new Color(15, 23, 42);
-    private final Color CARD = new Color(30, 41, 59);
-    private final Color BLUE = new Color(37, 99, 235);
-    private final Color TEXT = new Color(241, 245, 249);
-    private final Color MUTED = new Color(148, 163, 184);
-    private final Color GREEN = new Color(34, 197, 94);
-    private final Color RED = new Color(239, 68, 68);
+    // ---------- APPLICATION SETTINGS ----------
 
-    private final DecimalFormat moneyFormat =
-            new DecimalFormat("#,##0.00");
+    private static final String DATA_FILE = "bank_data.dat";
 
-    private String accountHolder;
-    private String accountNumber;
-    private double balance = 0.0;
+    private static final Color BG = new Color(15, 23, 42);
+    private static final Color CARD = new Color(30, 41, 59);
+    private static final Color BLUE = new Color(37, 99, 235);
+    private static final Color GREEN = new Color(22, 163, 74);
+    private static final Color RED = new Color(220, 38, 38);
+    private static final Color WHITE = new Color(241, 245, 249);
+    private static final Color MUTED = new Color(148, 163, 184);
+
+    private static final DateTimeFormatter DATE_FORMAT =
+        DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
+
+    private Store store;
+    private Account currentAccount;
+
+    private CardLayout cardLayout;
+    private JPanel mainPanel;
 
     private JLabel balanceLabel;
-    private JLabel nameLabel;
+    private JLabel welcomeLabel;
     private JLabel accountLabel;
+    private JLabel accountTypeLabel;
     private JLabel statusLabel;
 
-    private JTable transactionTable;
     private DefaultTableModel tableModel;
 
-    private final ArrayList<String[]> transactions =
-            new ArrayList<>();
+    // ---------- MAIN CONSTRUCTOR ----------
 
     public BankAccountSimulation() {
-        setTitle("NovaBank | Account Management");
-        setSize(1050, 720);
-        setMinimumSize(new Dimension(850, 600));
+
+        store = loadData();
+
+        setTitle("NovaBank | Personal Banking");
+        setSize(1100, 750);
+        setMinimumSize(new Dimension(900, 650));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-        getContentPane().setBackground(BACKGROUND);
 
-        showAccountSetup();
+        cardLayout = new CardLayout();
+        mainPanel = new JPanel(cardLayout);
+        mainPanel.setBackground(BG);
+
+        mainPanel.add(createLoginPanel(), "LOGIN");
+        mainPanel.add(createRegisterPanel(), "REGISTER");
+
+        setContentPane(mainPanel);
+        cardLayout.show(mainPanel, "LOGIN");
     }
 
-    // ---------------- ACCOUNT SETUP ----------------
+    // ---------- LOGIN SCREEN ----------
 
-    private void showAccountSetup() {
+    private JPanel createLoginPanel() {
 
-        JPanel main = new JPanel(new GridBagLayout());
-        main.setBackground(BACKGROUND);
+        JPanel background = new JPanel(new GridBagLayout());
+        background.setBackground(BG);
 
-        JPanel card = new JPanel();
+        JPanel card = createCard();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(CARD);
-        card.setBorder(new EmptyBorder(35, 40, 35, 40));
-        card.setPreferredSize(new Dimension(430, 470));
+        card.setPreferredSize(new Dimension(430, 480));
 
-        JLabel logo = new JLabel("N");
-        logo.setFont(new Font("Arial", Font.BOLD, 30));
-        logo.setForeground(Color.WHITE);
-        logo.setBackground(BLUE);
-        logo.setOpaque(true);
-        logo.setHorizontalAlignment(SwingConstants.CENTER);
-        logo.setPreferredSize(new Dimension(55, 55));
-        logo.setMaximumSize(new Dimension(55, 55));
-        logo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel logo = createTitle("NOVA BANK", 29, BLUE);
+        JLabel subtitle = createText(
+            "PERSONAL BANKING MANAGEMENT SYSTEM", 11, MUTED
+        );
 
-        JLabel title = new JLabel("Welcome to NovaBank");
-        title.setFont(new Font("Arial", Font.BOLD, 25));
-        title.setForeground(TEXT);
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JTextField accountField = createField();
+        JPasswordField pinField = createPasswordField();
 
-        JLabel subtitle = new JLabel("Create your demo bank account");
-        subtitle.setFont(new Font("Arial", Font.PLAIN, 13));
-        subtitle.setForeground(MUTED);
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JTextField nameField = createTextField("Enter account holder name");
-        JTextField numberField = createTextField("Enter account number");
-
-        JLabel nameTitle = createLabel("ACCOUNT HOLDER NAME");
-        JLabel numberTitle = createLabel("ACCOUNT NUMBER");
-
-        JButton createButton = createButton("Create Account", BLUE);
+        JButton loginButton = createButton("Login to Account", BLUE);
+        JButton registerButton = createButton(
+            "Create New Account", new Color(71, 85, 105)
+        );
 
         card.add(logo);
-        card.add(Box.createVerticalStrut(20));
-        card.add(title);
         card.add(Box.createVerticalStrut(8));
         card.add(subtitle);
         card.add(Box.createVerticalStrut(35));
-        card.add(nameTitle);
+
+        card.add(createLabel("ACCOUNT NUMBER"));
         card.add(Box.createVerticalStrut(8));
-        card.add(nameField);
+        card.add(accountField);
+
         card.add(Box.createVerticalStrut(20));
-        card.add(numberTitle);
+        card.add(createLabel("ACCOUNT PIN"));
         card.add(Box.createVerticalStrut(8));
-        card.add(numberField);
-        card.add(Box.createVerticalStrut(30));
-        card.add(createButton);
+        card.add(pinField);
 
-        createButton.addActionListener(e -> {
+        card.add(Box.createVerticalStrut(28));
+        card.add(loginButton);
+        card.add(Box.createVerticalStrut(12));
+        card.add(registerButton);
 
-            String name = nameField.getText().trim();
-            String number = numberField.getText().trim();
+        loginButton.addActionListener(e -> {
 
-            if (name.isEmpty() || number.isEmpty()) {
-                showMessage("Please fill in all the fields.");
+            String number = accountField.getText().trim();
+            char[] pin = pinField.getPassword();
+
+            Account account = store.accounts.get(number);
+
+            if (account == null || !verifyPin(pin, account)) {
+                Arrays.fill(pin, '\0');
+                showMessage("Invalid account number or PIN.");
                 return;
             }
 
-            if (!number.matches("[0-9]{8,16}")) {
-                showMessage(
-                    "Account number must contain 8 to 16 digits."
-                );
-                return;
-            }
+            Arrays.fill(pin, '\0');
 
-            accountHolder = name;
-            accountNumber = number;
-
-            transactions.clear();
-            balance = 0.0;
-
+            currentAccount = account;
             showDashboard();
         });
 
-        main.add(card);
-        setContentPane(main);
-        revalidate();
-        repaint();
+        registerButton.addActionListener(e -> {
+            cardLayout.show(mainPanel, "REGISTER");
+        });
+
+        background.add(card);
+        return background;
     }
 
-    // ---------------- MAIN DASHBOARD ----------------
+    // ---------- REGISTRATION SCREEN ----------
+
+    private JPanel createRegisterPanel() {
+
+        JPanel background = new JPanel(new GridBagLayout());
+        background.setBackground(BG);
+
+        JPanel card = createCard();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setPreferredSize(new Dimension(450, 570));
+
+        JLabel title = createTitle("Create Your Account", 25, WHITE);
+        JLabel subtitle = createText(
+            "Join NovaBank and manage your money easily", 12, MUTED
+        );
+
+        JTextField nameField = createField();
+        JTextField emailField = createField();
+        JPasswordField pinField = createPasswordField();
+        JPasswordField confirmField = createPasswordField();
+
+        JButton registerButton = createButton(
+            "Register Account", BLUE
+        );
+
+        JButton backButton = createButton(
+            "Back to Login", new Color(71, 85, 105)
+        );
+
+        card.add(title);
+        card.add(Box.createVerticalStrut(8));
+        card.add(subtitle);
+        card.add(Box.createVerticalStrut(25));
+
+        card.add(createLabel("FULL NAME"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(nameField);
+
+        card.add(Box.createVerticalStrut(13));
+        card.add(createLabel("EMAIL ADDRESS"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(emailField);
+
+        card.add(Box.createVerticalStrut(13));
+        card.add(createLabel("CREATE 4 TO 6 DIGIT PIN"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(pinField);
+
+        card.add(Box.createVerticalStrut(13));
+        card.add(createLabel("CONFIRM PIN"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(confirmField);
+
+        card.add(Box.createVerticalStrut(23));
+        card.add(registerButton);
+        card.add(Box.createVerticalStrut(10));
+        card.add(backButton);
+
+        registerButton.addActionListener(e -> {
+
+            String name = nameField.getText().trim();
+            String email = emailField.getText().trim();
+
+            char[] pin = pinField.getPassword();
+            char[] confirm = confirmField.getPassword();
+
+            if (name.isEmpty() || email.isEmpty()) {
+                showMessage("Please fill in all the fields.");
+                Arrays.fill(pin, '\0');
+                Arrays.fill(confirm, '\0');
+                return;
+            }
+
+            if (!email.matches(
+                "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"
+            )) {
+                showMessage("Enter a valid email address.");
+                Arrays.fill(pin, '\0');
+                Arrays.fill(confirm, '\0');
+                return;
+            }
+
+            if (!new String(pin).matches("[0-9]{4,6}")) {
+                showMessage("PIN must contain 4 to 6 digits.");
+                Arrays.fill(pin, '\0');
+                Arrays.fill(confirm, '\0');
+                return;
+            }
+
+            if (!Arrays.equals(pin, confirm)) {
+                showMessage("PINs do not match.");
+                Arrays.fill(pin, '\0');
+                Arrays.fill(confirm, '\0');
+                return;
+            }
+
+            String accountNumber = generateAccountNumber();
+
+            try {
+                Account account = new Account(
+                    accountNumber,
+                    name,
+                    email,
+                    pin
+                );
+
+                store.accounts.put(accountNumber, account);
+                saveData();
+
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Account created successfully!\n\n"
+                    + "Your Account Number: " + accountNumber
+                    + "\nPlease remember this number to log in.",
+                    "Registration Successful",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+
+                cardLayout.show(mainPanel, "LOGIN");
+
+                nameField.setText("");
+                emailField.setText("");
+                pinField.setText("");
+                confirmField.setText("");
+
+            } catch (Exception ex) {
+                showMessage("Unable to create account: " + ex.getMessage());
+            } finally {
+                Arrays.fill(pin, '\0');
+                Arrays.fill(confirm, '\0');
+            }
+        });
+
+        backButton.addActionListener(e -> {
+            cardLayout.show(mainPanel, "LOGIN");
+        });
+
+        background.add(card);
+        return background;
+    }
+
+    // ---------- DASHBOARD ----------
 
     private void showDashboard() {
 
-        JPanel main = new JPanel(new BorderLayout(20, 20));
-        main.setBackground(BACKGROUND);
-        main.setBorder(new EmptyBorder(25, 30, 25, 30));
+        JPanel dashboard = new JPanel(new BorderLayout(20, 20));
+        dashboard.setBackground(BG);
+        dashboard.setBorder(new EmptyBorder(25, 30, 25, 30));
 
-        // Top navigation
+        // Header
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
 
         JPanel brand = new JPanel(new GridLayout(2, 1));
         brand.setOpaque(false);
 
-        JLabel appName = new JLabel("NOVABANK");
-        appName.setFont(new Font("Arial", Font.BOLD, 23));
-        appName.setForeground(TEXT);
+        brand.add(createTitle("NOVABANK", 24, WHITE));
+        brand.add(createText("YOUR MONEY. YOUR CONTROL.", 10, MUTED));
 
-        JLabel tagline = new JLabel("SMART BANKING SIMULATION");
-        tagline.setFont(new Font("Arial", Font.PLAIN, 10));
-        tagline.setForeground(MUTED);
+        JButton logoutButton = createButton(
+            "Logout", new Color(71, 85, 105)
+        );
 
-        brand.add(appName);
-        brand.add(tagline);
-
-        JButton logoutButton = createButton("Logout", new Color(71, 85, 105));
-        logoutButton.addActionListener(e -> {
-            int choice = JOptionPane.showConfirmDialog(
-                this,
-                "Are you sure you want to logout?",
-                "Logout",
-                JOptionPane.YES_NO_OPTION
-            );
-
-            if (choice == JOptionPane.YES_OPTION) {
-                balance = 0.0;
-                transactions.clear();
-                showAccountSetup();
-            }
-        });
+        logoutButton.addActionListener(e -> logout());
 
         header.add(brand, BorderLayout.WEST);
         header.add(logoutButton, BorderLayout.EAST);
 
-        // Account information
-        JPanel accountInfo = new JPanel(new GridLayout(2, 1));
-        accountInfo.setOpaque(false);
+        // Customer information
+        JPanel customerInfo = new JPanel(new GridLayout(2, 1));
+        customerInfo.setOpaque(false);
 
-        nameLabel = new JLabel("Hello, " + accountHolder);
-        nameLabel.setFont(new Font("Arial", Font.BOLD, 21));
-        nameLabel.setForeground(TEXT);
+        welcomeLabel = createTitle(
+            "Welcome, " + currentAccount.name, 21, WHITE
+        );
 
-        accountLabel = new JLabel("Account Number: " + accountNumber);
-        accountLabel.setFont(new Font("Arial", Font.PLAIN, 13));
-        accountLabel.setForeground(MUTED);
+        accountLabel = createText(
+            "Account Number: " + currentAccount.number, 13, MUTED
+        );
 
-        accountInfo.add(nameLabel);
-        accountInfo.add(accountLabel);
+        customerInfo.add(welcomeLabel);
+        customerInfo.add(accountLabel);
 
         // Balance card
-        JPanel balanceCard = new JPanel(new BorderLayout(10, 10));
+        JPanel balanceCard = new JPanel(new BorderLayout());
         balanceCard.setBackground(new Color(30, 64, 175));
         balanceCard.setBorder(new EmptyBorder(25, 30, 25, 30));
 
         JPanel balanceInfo = new JPanel();
-        balanceInfo.setLayout(new BoxLayout(balanceInfo, BoxLayout.Y_AXIS));
         balanceInfo.setOpaque(false);
+        balanceInfo.setLayout(new BoxLayout(balanceInfo, BoxLayout.Y_AXIS));
 
-        JLabel balanceTitle = new JLabel("AVAILABLE BALANCE");
-        balanceTitle.setFont(new Font("Arial", Font.BOLD, 12));
-        balanceTitle.setForeground(new Color(219, 234, 254));
+        balanceInfo.add(createText(
+            "AVAILABLE ACCOUNT BALANCE", 12, WHITE
+        ));
 
-        balanceLabel = new JLabel("₹ " + moneyFormat.format(balance));
-        balanceLabel.setFont(new Font("Arial", Font.BOLD, 36));
-        balanceLabel.setForeground(Color.WHITE);
+        balanceLabel = createTitle("₹ 0.00", 36, WHITE);
 
-        JLabel accountType = new JLabel("SAVINGS ACCOUNT  •  ACTIVE");
-        accountType.setFont(new Font("Arial", Font.PLAIN, 11));
-        accountType.setForeground(new Color(191, 219, 254));
-
-        balanceInfo.add(balanceTitle);
         balanceInfo.add(Box.createVerticalStrut(12));
         balanceInfo.add(balanceLabel);
+
+        accountTypeLabel = createText(
+            "SAVINGS ACCOUNT  |  ACTIVE", 11, WHITE
+        );
+
         balanceInfo.add(Box.createVerticalStrut(10));
-        balanceInfo.add(accountType);
+        balanceInfo.add(accountTypeLabel);
 
-        balanceCard.add(balanceInfo, BorderLayout.CENTER);
+        balanceCard.add(balanceInfo, BorderLayout.WEST);
 
-        // Transaction action buttons
-        JPanel actions = new JPanel(new GridLayout(1, 3, 15, 0));
+        // Action buttons
+        JPanel actions = new JPanel(new GridLayout(2, 3, 12, 12));
         actions.setOpaque(false);
 
-        JButton depositButton = createButton("+  Deposit", GREEN);
-        JButton withdrawButton = createButton("-  Withdraw", RED);
-        JButton historyButton = createButton("View History", BLUE);
+        JButton depositButton = createButton("+ Deposit", GREEN);
+        JButton withdrawButton = createButton("- Withdraw", RED);
+        JButton transferButton = createButton("Transfer Money", BLUE);
+        JButton historyButton = createButton("Transaction History",
+            new Color(79, 70, 229));
+        JButton pinButton = createButton("Change PIN",
+            new Color(71, 85, 105));
+        JButton statementButton = createButton("Export Statement",
+            new Color(8, 145, 178));
 
-        depositButton.addActionListener(e -> performTransaction(true));
-        withdrawButton.addActionListener(e -> performTransaction(false));
+        depositButton.addActionListener(e -> deposit());
+        withdrawButton.addActionListener(e -> withdraw());
+        transferButton.addActionListener(e -> transfer());
         historyButton.addActionListener(e -> showHistory());
+        pinButton.addActionListener(e -> changePin());
+        statementButton.addActionListener(e -> exportStatement());
 
         actions.add(depositButton);
         actions.add(withdrawButton);
+        actions.add(transferButton);
         actions.add(historyButton);
+        actions.add(pinButton);
+        actions.add(statementButton);
 
-        // Transaction history table
-        JLabel historyTitle = new JLabel("RECENT TRANSACTIONS");
-        historyTitle.setFont(new Font("Arial", Font.BOLD, 15));
-        historyTitle.setForeground(TEXT);
+        // Recent transactions
+        JPanel transactionPanel = new JPanel(new BorderLayout(0, 12));
+        transactionPanel.setBackground(CARD);
+        transactionPanel.setBorder(new EmptyBorder(18, 18, 18, 18));
+
+        JLabel transactionTitle = createTitle(
+            "RECENT TRANSACTIONS", 15, WHITE
+        );
 
         String[] columns = {
-            "DATE & TIME", "TYPE", "AMOUNT", "STATUS"
+            "DATE & TIME", "TYPE", "AMOUNT", "DETAILS"
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
@@ -259,254 +395,712 @@ public class BankAccountSimulation extends JFrame {
             }
         };
 
-        transactionTable = new JTable(tableModel);
-        transactionTable.setRowHeight(35);
-        transactionTable.setFont(new Font("Arial", Font.PLAIN, 12));
-        transactionTable.setBackground(CARD);
-        transactionTable.setForeground(TEXT);
-        transactionTable.setGridColor(new Color(51, 65, 85));
-        transactionTable.setSelectionBackground(new Color(51, 65, 85));
-        transactionTable.setSelectionForeground(Color.WHITE);
-        transactionTable.getTableHeader().setBackground(
-            new Color(51, 65, 85)
-        );
-        transactionTable.getTableHeader().setForeground(Color.WHITE);
-        transactionTable.getTableHeader().setFont(
-            new Font("Arial", Font.BOLD, 12)
-        );
+        JTable table = new JTable(tableModel);
+        styleTable(table);
 
-        JScrollPane scrollPane = new JScrollPane(transactionTable);
-        scrollPane.setBorder(BorderFactory.createLineBorder(
-            new Color(51, 65, 85)
-        ));
+        JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.getViewport().setBackground(CARD);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
 
-        JPanel tablePanel = new JPanel(new BorderLayout(0, 12));
-        tablePanel.setBackground(CARD);
-        tablePanel.setBorder(new EmptyBorder(20, 20, 20, 20));
-        tablePanel.add(historyTitle, BorderLayout.NORTH);
-        tablePanel.add(scrollPane, BorderLayout.CENTER);
+        transactionPanel.add(transactionTitle, BorderLayout.NORTH);
+        transactionPanel.add(scrollPane, BorderLayout.CENTER);
 
-        statusLabel = new JLabel("  Your account is ready.");
-        statusLabel.setFont(new Font("Arial", Font.PLAIN, 12));
-        statusLabel.setForeground(MUTED);
+        statusLabel = createText(
+            "Your account is active and ready.", 12, MUTED
+        );
 
-        // Center layout
         JPanel center = new JPanel();
-        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
         center.setOpaque(false);
+        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
 
-        center.add(accountInfo);
-        center.add(Box.createVerticalStrut(20));
+        center.add(customerInfo);
+        center.add(Box.createVerticalStrut(18));
         center.add(balanceCard);
-        center.add(Box.createVerticalStrut(20));
+        center.add(Box.createVerticalStrut(18));
         center.add(actions);
-        center.add(Box.createVerticalStrut(20));
-        center.add(tablePanel);
+        center.add(Box.createVerticalStrut(18));
+        center.add(transactionPanel);
         center.add(Box.createVerticalStrut(10));
         center.add(statusLabel);
 
-        main.add(header, BorderLayout.NORTH);
-        main.add(center, BorderLayout.CENTER);
+        dashboard.add(header, BorderLayout.NORTH);
+        dashboard.add(center, BorderLayout.CENTER);
 
-        setContentPane(main);
+        mainPanel.add(dashboard, "DASHBOARD");
+        cardLayout.show(mainPanel, "DASHBOARD");
 
         refreshDashboard();
-        revalidate();
-        repaint();
     }
 
-    // ---------------- DEPOSIT AND WITHDRAW ----------------
+    // ---------- DEPOSIT ----------
 
-    private void performTransaction(boolean isDeposit) {
-
-        String title = isDeposit ? "Deposit Money" : "Withdraw Money";
+    private void deposit() {
 
         String input = JOptionPane.showInputDialog(
-            this,
-            "Enter amount in ₹:",
-            title,
+            this, "Enter deposit amount (₹):", "Deposit",
             JOptionPane.PLAIN_MESSAGE
         );
 
-        if (input == null) {
+        if (input == null) return;
+
+        try {
+            double amount = parseAmount(input);
+
+            if (amount <= 0) {
+                showMessage("Amount must be greater than zero.");
+                return;
+            }
+
+            if (amount > 10000000.0 - currentAccount.balance) {
+                showMessage("Amount exceeds the supported account limit.");
+                return;
+            }
+
+            currentAccount.balance += amount;
+
+            addTransaction(
+                "DEPOSIT", amount,
+                "Cash deposit"
+            );
+
+            saveData();
+            refreshDashboard();
+
+            showMessage("Deposit successful!\nAmount: ₹"
+                + formatMoney(amount));
+
+        } catch (NumberFormatException ex) {
+            showMessage("Enter a valid amount.");
+        }
+    }
+
+    // ---------- WITHDRAW ----------
+
+    private void withdraw() {
+
+        String input = JOptionPane.showInputDialog(
+            this, "Enter withdrawal amount (₹):", "Withdraw",
+            JOptionPane.PLAIN_MESSAGE
+        );
+
+        if (input == null) return;
+
+        try {
+            double amount = parseAmount(input);
+
+            if (amount <= 0) {
+                showMessage("Amount must be greater than zero.");
+                return;
+            }
+
+            if (amount > currentAccount.balance) {
+                showMessage("Insufficient balance!");
+                return;
+            }
+
+            currentAccount.balance -= amount;
+
+            addTransaction(
+                "WITHDRAWAL", amount,
+                "Cash withdrawal"
+            );
+
+            saveData();
+            refreshDashboard();
+
+            showMessage("Withdrawal successful!\nAmount: ₹"
+                + formatMoney(amount));
+
+        } catch (NumberFormatException ex) {
+            showMessage("Enter a valid amount.");
+        }
+    }
+
+    // ---------- ACCOUNT TO ACCOUNT TRANSFER ----------
+
+    private void transfer() {
+
+        JTextField numberField = createField();
+        JTextField amountField = createField();
+
+        JPanel panel = new JPanel(new GridLayout(4, 1, 5, 5));
+
+        panel.add(new JLabel("Receiver Account Number:"));
+        panel.add(numberField);
+        panel.add(new JLabel("Transfer Amount (₹):"));
+        panel.add(amountField);
+
+        int choice = JOptionPane.showConfirmDialog(
+            this,
+            panel,
+            "Transfer Money",
+            JOptionPane.OK_CANCEL_OPTION
+        );
+
+        if (choice != JOptionPane.OK_OPTION) return;
+
+        String receiverNumber = numberField.getText().trim();
+
+        if (receiverNumber.equals(currentAccount.number)) {
+            showMessage("You cannot transfer money to your own account.");
+            return;
+        }
+
+        Account receiver = store.accounts.get(receiverNumber);
+
+        if (receiver == null) {
+            showMessage("Receiver account does not exist.");
             return;
         }
 
         try {
-            double amount = Double.parseDouble(input.trim());
+            double amount = parseAmount(amountField.getText());
 
-            if (!Double.isFinite(amount) || amount <= 0) {
-                showMessage("Please enter a valid positive amount.");
+            if (amount <= 0) {
+                showMessage("Enter a positive transfer amount.");
                 return;
             }
 
-            if (isDeposit) {
-                balance += amount;
-                addTransaction("Deposit", amount);
-                statusLabel.setText("  Deposit completed successfully.");
-                statusLabel.setForeground(GREEN);
-
-                showMessage(
-                    "₹ " + moneyFormat.format(amount)
-                    + " deposited successfully!"
-                );
-
-            } else {
-
-                if (amount > balance) {
-                    showMessage("Insufficient balance!");
-                    return;
-                }
-
-                balance -= amount;
-                addTransaction("Withdrawal", amount);
-                statusLabel.setText("  Withdrawal completed successfully.");
-                statusLabel.setForeground(GREEN);
-
-                showMessage(
-                    "₹ " + moneyFormat.format(amount)
-                    + " withdrawn successfully!"
-                );
+            if (amount > currentAccount.balance) {
+                showMessage("Insufficient balance!");
+                return;
             }
 
+            if (amount > 10000000.0 - receiver.balance) {
+                showMessage("Receiver account limit exceeded.");
+                return;
+            }
+
+            int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "Transfer ₹" + formatMoney(amount)
+                + " to " + receiver.name + "?\n"
+                + "Account: " + receiver.number,
+                "Confirm Transfer",
+                JOptionPane.YES_NO_OPTION
+            );
+
+            if (confirm != JOptionPane.YES_OPTION) return;
+
+            currentAccount.balance -= amount;
+            receiver.balance += amount;
+
+            addTransaction(
+                "TRANSFER SENT",
+                amount,
+                "To " + receiver.name + " (" + receiver.number + ")"
+            );
+
+            addTransactionFor(
+                receiver,
+                "TRANSFER RECEIVED",
+                amount,
+                "From " + currentAccount.name
+                + " (" + currentAccount.number + ")"
+            );
+
+            saveData();
             refreshDashboard();
 
+            showMessage("Transfer completed successfully!");
+
         } catch (NumberFormatException ex) {
-            showMessage("Invalid amount. Please enter numbers only.");
+            showMessage("Enter a valid transfer amount.");
         }
     }
 
-    // ---------------- TRANSACTION RECORD ----------------
+    // ---------- TRANSACTION MANAGEMENT ----------
 
-    private void addTransaction(String type, double amount) {
-
-        String date = LocalDateTime.now().format(
-            DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss")
-        );
-
-        String[] transaction = {
-            date,
-            type,
-            "₹ " + moneyFormat.format(amount),
-            "SUCCESS"
-        };
-
-        transactions.add(0, transaction);
+    private void addTransaction(
+        String type, double amount, String details
+    ) {
+        addTransactionFor(currentAccount, type, amount, details);
     }
 
-    // ---------------- UPDATE DASHBOARD ----------------
+    private void addTransactionFor(
+        Account account, String type,
+        double amount, String details
+    ) {
+        Transaction transaction = new Transaction(
+            LocalDateTime.now().format(DATE_FORMAT),
+            type,
+            amount,
+            details
+        );
+
+        account.transactions.add(transaction);
+    }
+
+    // ---------- REFRESH DASHBOARD ----------
 
     private void refreshDashboard() {
 
-        balanceLabel.setText("₹ " + moneyFormat.format(balance));
+        if (currentAccount == null || balanceLabel == null) return;
+
+        balanceLabel.setText(
+            "₹ " + formatMoney(currentAccount.balance)
+        );
+
+        welcomeLabel.setText("Welcome, " + currentAccount.name);
+
+        accountLabel.setText(
+            "Account Number: " + currentAccount.number
+        );
 
         tableModel.setRowCount(0);
 
-        int count = Math.min(transactions.size(), 5);
+        int count = Math.min(5, currentAccount.transactions.size());
 
-        for (int i = 0; i < count; i++) {
-            tableModel.addRow(transactions.get(i));
+        for (int i = currentAccount.transactions.size() - 1;
+             i >= currentAccount.transactions.size() - count;
+             i--) {
+
+            Transaction t = currentAccount.transactions.get(i);
+
+            tableModel.addRow(new Object[] {
+                t.date, t.type,
+                "₹ " + formatMoney(t.amount),
+                t.details
+            });
         }
     }
 
-    // ---------------- FULL TRANSACTION HISTORY ----------------
+    // ---------- COMPLETE TRANSACTION HISTORY ----------
 
     private void showHistory() {
 
-        if (transactions.isEmpty()) {
-            showMessage("No transactions available yet.");
+        if (currentAccount.transactions.isEmpty()) {
+            showMessage("No transactions available.");
             return;
         }
 
         String[] columns = {
-            "DATE & TIME", "TYPE", "AMOUNT", "STATUS"
+            "DATE & TIME", "TYPE", "AMOUNT", "DETAILS"
         };
 
-        DefaultTableModel historyModel =
-            new DefaultTableModel(columns, 0) {
-                @Override
-                public boolean isCellEditable(int row, int column) {
-                    return false;
-                }
-            };
+        DefaultTableModel model = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
 
-        for (String[] transaction : transactions) {
-            historyModel.addRow(transaction);
+        for (int i = currentAccount.transactions.size() - 1;
+             i >= 0; i--) {
+
+            Transaction t = currentAccount.transactions.get(i);
+
+            model.addRow(new Object[] {
+                t.date, t.type,
+                "₹ " + formatMoney(t.amount),
+                t.details
+            });
         }
 
-        JTable historyTable = new JTable(historyModel);
-        historyTable.setRowHeight(30);
-        historyTable.setFont(new Font("Arial", Font.PLAIN, 12));
+        JTable table = new JTable(model);
+        styleTable(table);
 
-        JScrollPane scrollPane = new JScrollPane(historyTable);
-        scrollPane.setPreferredSize(new Dimension(650, 300));
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setPreferredSize(new Dimension(800, 350));
 
         JOptionPane.showMessageDialog(
-            this,
-            scrollPane,
-            "Complete Transaction History",
+            this, scroll, "Transaction History",
             JOptionPane.PLAIN_MESSAGE
         );
     }
 
-    // ---------------- REUSABLE UI COMPONENTS ----------------
+    // ---------- CHANGE PIN ----------
 
-    private JTextField createTextField(String placeholder) {
+    private void changePin() {
 
+        JPasswordField oldField = createPasswordField();
+        JPasswordField newField = createPasswordField();
+        JPasswordField confirmField = createPasswordField();
+
+        JPanel panel = new JPanel(new GridLayout(6, 1, 5, 5));
+
+        panel.add(new JLabel("Current PIN:"));
+        panel.add(oldField);
+        panel.add(new JLabel("New PIN (4–6 digits):"));
+        panel.add(newField);
+        panel.add(new JLabel("Confirm New PIN:"));
+        panel.add(confirmField);
+
+        int choice = JOptionPane.showConfirmDialog(
+            this, panel, "Change Account PIN",
+            JOptionPane.OK_CANCEL_OPTION
+        );
+
+        if (choice != JOptionPane.OK_OPTION) return;
+
+        char[] oldPin = oldField.getPassword();
+        char[] newPin = newField.getPassword();
+        char[] confirmPin = confirmField.getPassword();
+
+        try {
+            if (!verifyPin(oldPin, currentAccount)) {
+                showMessage("Current PIN is incorrect.");
+                return;
+            }
+
+            if (!new String(newPin).matches("[0-9]{4,6}")) {
+                showMessage("New PIN must contain 4 to 6 digits.");
+                return;
+            }
+
+            if (!Arrays.equals(newPin, confirmPin)) {
+                showMessage("New PINs do not match.");
+                return;
+            }
+
+            setPin(currentAccount, newPin);
+            saveData();
+
+            showMessage("Your PIN has been changed successfully.");
+
+        } catch (Exception ex) {
+            showMessage("Unable to change PIN.");
+        } finally {
+            Arrays.fill(oldPin, '\0');
+            Arrays.fill(newPin, '\0');
+            Arrays.fill(confirmPin, '\0');
+        }
+    }
+
+    // ---------- EXPORT ACCOUNT STATEMENT ----------
+
+    private void exportStatement() {
+
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Save Account Statement");
+
+        chooser.setSelectedFile(
+            new File("NovaBank_Statement_" + currentAccount.number + ".txt")
+        );
+
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File file = chooser.getSelectedFile();
+
+        try (PrintWriter writer = new PrintWriter(
+            new FileWriter(file))) {
+
+            writer.println("              NOVABANK");
+            writer.println("          ACCOUNT STATEMENT");
+            writer.println("------------------------------------------");
+            writer.println("Account Holder : " + currentAccount.name);
+            writer.println("Account Number : " + currentAccount.number);
+            writer.println("Email          : " + currentAccount.email);
+            writer.println("Balance        : ₹" + formatMoney(
+                currentAccount.balance
+            ));
+            writer.println("------------------------------------------");
+            writer.println("TRANSACTION DETAILS");
+            writer.println();
+
+            writer.printf(
+                "%-22s %-20s %-12s %s%n",
+                "DATE", "TYPE", "AMOUNT", "DETAILS"
+            );
+
+            for (Transaction t : currentAccount.transactions) {
+                writer.printf(
+                    "%-22s %-20s %-12s %s%n",
+                    t.date,
+                    t.type,
+                    "₹" + formatMoney(t.amount),
+                    t.details
+                );
+            }
+
+            writer.println();
+            writer.println("------------------------------------------");
+            writer.println("Generated by NovaBank Simulation");
+
+            showMessage("Statement saved successfully.");
+
+        } catch (IOException ex) {
+            showMessage("Unable to save statement: " + ex.getMessage());
+        }
+    }
+
+    // ---------- LOGOUT ----------
+
+    private void logout() {
+
+        int choice = JOptionPane.showConfirmDialog(
+            this,
+            "Are you sure you want to logout?",
+            "Logout",
+            JOptionPane.YES_NO_OPTION
+        );
+
+        if (choice == JOptionPane.YES_OPTION) {
+
+            currentAccount = null;
+            balanceLabel = null;
+            tableModel = null;
+
+            cardLayout.show(mainPanel, "LOGIN");
+        }
+    }
+
+    // ---------- ACCOUNT NUMBER GENERATION ----------
+
+    private String generateAccountNumber() {
+
+        SecureRandom random = new SecureRandom();
+
+        String number;
+
+        do {
+            number = String.valueOf(
+                1000000000L + random.nextInt(900000000)
+            );
+        } while (store.accounts.containsKey(number));
+
+        return number;
+    }
+
+    // ---------- PIN HASHING ----------
+
+    private byte[] hashPin(char[] pin, byte[] salt)
+        throws Exception {
+
+        PBEKeySpec spec = new PBEKeySpec(
+            pin, salt, 120000, 256
+        );
+
+        try {
+            SecretKeyFactory factory =
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+
+            return factory.generateSecret(spec).getEncoded();
+
+        } finally {
+            spec.clearPassword();
+        }
+    }
+
+    private void setPin(Account account, char[] pin)
+        throws Exception {
+
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+
+        account.salt = salt;
+        account.pinHash = hashPin(pin, salt);
+    }
+
+    private boolean verifyPin(char[] pin, Account account) {
+
+        try {
+            byte[] enteredHash = hashPin(pin, account.salt);
+
+            return MessageDigest.isEqual(
+                enteredHash, account.pinHash
+            );
+
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    // ---------- FILE STORAGE ----------
+
+    private Store loadData() {
+
+        File file = new File(DATA_FILE);
+
+        if (!file.exists()) {
+            return new Store();
+        }
+
+        try (ObjectInputStream input =
+            new ObjectInputStream(new FileInputStream(file))) {
+
+            Object data = input.readObject();
+
+            if (data instanceof Store) {
+                return (Store) data;
+            }
+
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(
+                null,
+                "Could not load saved data. A new data store will be used.\n"
+                + ex.getMessage(),
+                "Storage Warning",
+                JOptionPane.WARNING_MESSAGE
+            );
+        }
+
+        return new Store();
+    }
+
+    
+private void saveData() {
+
+    File file = new File(DATA_FILE);
+    File temporary = new File(DATA_FILE + ".tmp");
+
+    try {
+        // Write the latest account information
+        try (ObjectOutputStream output =
+                new ObjectOutputStream(
+                    new FileOutputStream(temporary))) {
+
+            output.writeObject(store);
+            output.flush();
+        }
+
+        // Replace the old file after closing the output stream
+        Files.move(
+            temporary.toPath(),
+            file.toPath(),
+            StandardCopyOption.REPLACE_EXISTING
+        );
+
+    } catch (IOException ex) {
+
+        // Keep the temporary file for recovery
+        showMessage(
+            "Could not save account data.\n"
+            + "Please check file permissions and close other "
+            + "applications using the data file.\n"
+            + ex.getMessage()
+        );
+    }
+}
+
+
+    // ---------- HELPER METHODS ----------
+
+    private double parseAmount(String input) {
+        double amount = Double.parseDouble(input.trim());
+
+        if (!Double.isFinite(amount)) {
+            throw new NumberFormatException();
+        }
+
+        return amount;
+    }
+
+    private String formatMoney(double amount) {
+        return String.format(Locale.US, "%,.2f", amount);
+    }
+
+    private JPanel createCard() {
+        JPanel panel = new JPanel();
+        panel.setBackground(CARD);
+        panel.setBorder(new EmptyBorder(30, 35, 30, 35));
+        return panel;
+    }
+
+    private JLabel createTitle(
+        String text, int size, Color color
+    ) {
+        JLabel label = new JLabel(text);
+        label.setFont(new Font("Arial", Font.BOLD, size));
+        label.setForeground(color);
+        label.setAlignmentX(Component.CENTER_ALIGNMENT);
+        return label;
+    }
+
+    private JLabel createText(
+        String text, int size, Color color
+    ) {
+        JLabel label = new JLabel(text);
+        label.setFont(new Font("Arial", Font.PLAIN, size));
+        label.setForeground(color);
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return label;
+    }
+
+    private JLabel createLabel(String text) {
+        return createText(text, 11, MUTED);
+    }
+
+    private JTextField createField() {
         JTextField field = new JTextField();
+
         field.setFont(new Font("Arial", Font.PLAIN, 14));
-        field.setForeground(TEXT);
-        field.setBackground(new Color(15, 23, 42));
-        field.setCaretColor(Color.WHITE);
+        field.setForeground(WHITE);
+        field.setBackground(BG);
+        field.setCaretColor(WHITE);
         field.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(new Color(71, 85, 105)),
-            new EmptyBorder(12, 12, 12, 12)
+            new EmptyBorder(10, 12, 10, 12)
         ));
-        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 45));
-        field.setToolTipText(placeholder);
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
 
         return field;
     }
 
-    private JLabel createLabel(String text) {
+    private JPasswordField createPasswordField() {
+        JPasswordField field = new JPasswordField();
 
-        JLabel label = new JLabel(text);
-        label.setFont(new Font("Arial", Font.BOLD, 11));
-        label.setForeground(MUTED);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setFont(new Font("Arial", Font.PLAIN, 14));
+        field.setForeground(WHITE);
+        field.setBackground(BG);
+        field.setCaretColor(WHITE);
+        field.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(71, 85, 105)),
+            new EmptyBorder(10, 12, 10, 12)
+        ));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
 
-        return label;
+        return field;
     }
 
     private JButton createButton(String text, Color color) {
 
         JButton button = new JButton(text);
+
         button.setFont(new Font("Arial", Font.BOLD, 13));
         button.setForeground(Color.WHITE);
         button.setBackground(color);
         button.setFocusPainted(false);
-        button.setBorder(new EmptyBorder(13, 18, 13, 18));
-        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        button.setOpaque(true);
         button.setContentAreaFilled(true);
         button.setBorderPainted(false);
-        button.setFocusPainted(false);
-        button.setForeground(Color.WHITE);
+        button.setOpaque(true);
+        button.setBorder(new EmptyBorder(13, 15, 13, 15));
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
-        button.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
+        button.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            public void mouseEntered(java.awt.event.MouseEvent e) {
                 button.setBackground(color.brighter());
             }
 
-            @Override
-            public void mouseExited(MouseEvent e) {
+            public void mouseExited(java.awt.event.MouseEvent e) {
                 button.setBackground(color);
             }
         });
 
         return button;
+    }
+
+    private void styleTable(JTable table) {
+
+        table.setRowHeight(32);
+        table.setFont(new Font("Arial", Font.PLAIN, 12));
+        table.setBackground(CARD);
+        table.setForeground(WHITE);
+        table.setGridColor(new Color(51, 65, 85));
+        table.setSelectionBackground(new Color(51, 65, 85));
+        table.setSelectionForeground(Color.WHITE);
+
+        table.getTableHeader().setBackground(
+            new Color(51, 65, 85)
+        );
+
+        table.getTableHeader().setForeground(Color.WHITE);
+        table.getTableHeader().setFont(
+            new Font("Arial", Font.BOLD, 12)
+        );
     }
 
     private void showMessage(String message) {
@@ -519,7 +1113,87 @@ public class BankAccountSimulation extends JFrame {
         );
     }
 
-    // ---------------- MAIN METHOD ----------------
+    // ---------- DATA CLASSES ----------
+
+    private static class Store implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        HashMap<String, Account> accounts = new HashMap<>();
+    }
+
+    private static class Account implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        String number;
+        String name;
+        String email;
+
+        double balance = 0.0;
+
+        byte[] salt;
+        byte[] pinHash;
+
+        ArrayList<Transaction> transactions = new ArrayList<>();
+
+        Account(
+            String number,
+            String name,
+            String email,
+            char[] pin
+        ) throws Exception {
+
+            this.number = number;
+            this.name = name;
+            this.email = email;
+
+            byte[] generatedSalt = new byte[16];
+            new SecureRandom().nextBytes(generatedSalt);
+
+            this.salt = generatedSalt;
+
+            PBEKeySpec spec = new PBEKeySpec(
+                pin, salt, 120000, 256
+            );
+
+            try {
+                SecretKeyFactory factory =
+                    SecretKeyFactory.getInstance(
+                        "PBKDF2WithHmacSHA256"
+                    );
+
+                this.pinHash = factory.generateSecret(spec).getEncoded();
+
+            } finally {
+                spec.clearPassword();
+            }
+        }
+    }
+
+    private static class Transaction implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        String date;
+        String type;
+        double amount;
+        String details;
+
+        Transaction(
+            String date,
+            String type,
+            double amount,
+            String details
+        ) {
+            this.date = date;
+            this.type = type;
+            this.amount = amount;
+            this.details = details;
+        }
+    }
+
+    // ---------- MAIN METHOD ----------
 
     public static void main(String[] args) {
 
@@ -529,8 +1203,8 @@ public class BankAccountSimulation extends JFrame {
                 UIManager.setLookAndFeel(
                     UIManager.getSystemLookAndFeelClassName()
                 );
-            } catch (Exception e) {
-                System.out.println("Using default look and feel.");
+            } catch (Exception ex) {
+                System.out.println("Using default interface theme.");
             }
 
             BankAccountSimulation app =

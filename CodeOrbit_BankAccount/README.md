@@ -1,75 +1,71 @@
-# NovaBank – Bank Account Simulation
 
-A Java Swing-based Bank Account Management System developed as part of the CodeOrbit Tech Java Programming Internship.
+# NovaBank – Personal Banking Management System
 
-## Overview
+NovaBank is a Java Swing-based personal banking simulation developed as part of the CodeOrbit Tech Java Programming Internship.
 
-NovaBank is a desktop banking simulation application that allows users to create a demo account, deposit money, withdraw money, check their available balance, and view transaction history through an interactive graphical user interface.
+It provides a graphical interface for customers to create accounts, manage balances, transfer money, and view transaction records.
 
 ## Features
 
-- Account creation with holder name and account number.
-- Interactive banking dashboard.
-- Real-time balance updates.
-- Deposit money.
-- Withdraw money.
-- Insufficient balance validation.
-- Input validation for transaction amounts.
+- Customer registration with automatically generated account numbers.
+- Secure login using account number and PIN.
+- Deposit and withdrawal operations.
+- Money transfers between registered accounts.
 - Transaction history with date and time.
-- Professional dark-themed Swing interface.
-- Logout functionality.
+- PIN change functionality.
+- Exportable account statements.
+- Persistent local data storage.
+- Salted PIN hashing using PBKDF2WithHmacSHA256.
 
 ## Technologies Used
 
 - Java
-- Java Swing
-- AWT
+- Java Swing and AWT
 - Object-Oriented Programming
+- Java File Handling and Serialization
+- PBKDF2WithHmacSHA256
 
 ## Project Structure
 
 ```text
 CodeOrbit_BankAccount/
+│
 ├── BankAccountSimulation.java
-└── README.md
+├── README.md
+└── bank_data.dat  (generated when the application runs)
 ```
-
-## Requirements
-
-- JDK 8 or later
-- Visual Studio Code or any Java IDE
 
 ## How to Run
 
-1. Open the project folder in VS Code.
-2. Open the terminal inside `CodeOrbit_BankAccount`.
-3. Compile the program:
+1. Install the Java JDK.
+2. Open the project folder in VS Code.
+3. Open the terminal.
+4. Compile the program:
 
 ```bash
 javac BankAccountSimulation.java
 ```
 
-4. Run the application:
+5. Run the application:
 
 ```bash
 java BankAccountSimulation
 ```
 
-## Sample Operations
+## Data Storage
 
-| Operation | Amount |
-|---|---:|
-| Deposit | ₹5,000 |
-| Deposit | ₹2,000 |
-| Withdrawal | ₹1,500 |
-| Final Balance | ₹5,500 |
+Account information and transaction records are stored locally using Java serialization.
 
-## Important Note
+The `bank_data.dat` file is automatically created when account data is saved.
 
-This project is an educational banking simulation. It does not connect to real banking services. Account and transaction data are stored temporarily in memory and are reset when the application closes.
+## Security and Disclaimer
 
-## Internship
+PINs are stored as salted PBKDF2 hashes rather than plain text.
 
-Developed as part of the CodeOrbit Tech Java Programming Internship.
+This project is an educational banking simulation. It is not connected to real banking services and is not intended for production financial use.
 
-**#CodeOrbitTech #Java #JavaSwing #BankAccountSimulation**
+## Developed As Part Of
+
+**CodeOrbit Tech – Java Programming Internship**
+
+December 2026 – January 2027
